@@ -64,7 +64,7 @@ renderer.setSize(window.innerWidth,window.innerHeight)
 let scene = new THREE.Scene()
 let povcamera = new THREE.PerspectiveCamera(75,width/height,0.1,1000)
 let camera = new THREE.PerspectiveCamera(75,width/height,0.1,1000)
-let grid = new THREE.GridHelper(200,100)
+let grid = new THREE.GridHelper(400,200)
 let worldAxes = new THREE.AxesHelper()
 let axes = new THREE.AxesHelper()
 let sun = new THREE.DirectionalLight("white")
@@ -92,7 +92,7 @@ let rayhelper2 = new THREE.Line(buffer2,new THREE.LineBasicMaterial({color:"whit
 povcamera.position.set(0,0.6,.11)
 povcamera.lookAt(0,0.5,-.9)
 camera.position.set(0,1,-0.1)
-camera.lookAt(0,0.5,0)
+// camera.lookAt(0,0.5,0)
 scene.add(grid)
 scene.add(worldAxes)
 scene.add(sun)
@@ -121,15 +121,15 @@ box.getSize(things)
 let ccScene = crazyCart
 // cccGroup.add(boxhelper);
 cccGroup.add(ccScene);
-cccGroup.add(camera)
+cccGroup.add(povcamera)
 ccScene.rotateOnWorldAxis(new THREE.Vector3(0,1,0),PI)
 cccGroup.add(rayhelper)
 cccGroup.add(rayhelper2)
 cccGroup.add(axes)
 
 scene.add(cccGroup)
-// scene.add(chelper)
-scene.add(povcamera)
+scene.add(camera)
+// scene.add(povcamera)
 
 // everything is in SI units
 
@@ -137,6 +137,7 @@ let CFG = {
     dt: 1 / 120 * 1000, // this is in ms
     gravity: -9.81,
     mass: 150,
+    casterTrail: 0.038,
     // maxTorqu:3800, // in Newton
     frontStiffness: 900,
     casterStiffness: 500,
@@ -172,7 +173,7 @@ let Cart = function(mass,mesh){
     this.prevYaw = 0;this.yaw = 0;
     this.prevSteeringAngle = 0;this.steeringAngle = 0;
     this.motorForce = new THREE.Vector3(0,0,0)
-    this.parts =[new wheel(0.5,0.09647,this.mass,103,CFG.loadFront,0,4.2), new wheel(0.2,0.037988,this.mass,0,CFG.loadCaster,2.5,-2),new wheel(0.2,0.037988,this.mass,0,CFG.loadCaster,-2.5,-2)]
+    this.parts =[new wheel(0.5,0.09647,this.mass,50,CFG.loadFront,0,4.2), new wheel(0.2,0.037988,this.mass,0,CFG.loadCaster,2.5,-2),new wheel(0.2,0.037988,this.mass,0,CFG.loadCaster,-2.5,-2)]
     
     this.Inertia = 1/12 * this.mass * (0.627309 ** 2 +  0.885311 ** 2)
     this.spin = 0;
@@ -236,25 +237,11 @@ function wheelForce(c,w,throttle,dt = 1/120) {
     if (w.isPoweredWheel){
         w.heading = ccBody.yaw + ccBody.steeringAngle
     }else{
-        
-        if(c.bar){
-            if(v > 0.2){
-                console.log(wrapAngle((-Math.atan2(vz, vx))) / PI * 180 + 90);
-                
-                // console.log(wrapAngle((Math.atan2(vz, vx))));
-                
-                let err = wrapAngle((((-Math.atan2(vz, vx))) + Math.PI/ 2 ) - w.heading)                
-                w.heading += wrapAngle(err * CFG.casterAlignRate * dt)
-            }
+        if(v > 0.2){
+            let err = wrapAngle((((-Math.atan2(vz, vx))) + Math.PI/ 2 ) - w.heading)                
+            w.heading += wrapAngle(err * CFG.casterAlignRate * dt)
             w.heading += wrapAngle(c.yaw - w.heading) * (1- CFG.TUNE.loose)
         }
-        // }else{
-        //     if(v > 0.2){
-        //         let err = wrapAngle((((-Math.atan2(vz, vx))) + Math.PI/ 2 ) - w.heading)                
-        //         w.heading += wrapAngle(err * CFG.casterAlignRate * dt)
-        //     }
-        //     w.heading += wrapAngle(c.yaw - w.heading) * (1- CFG.TUNE.loose)
-        // }
         
     }
     
@@ -296,12 +283,23 @@ function wheelForce(c,w,throttle,dt = 1/120) {
     
     w.Fx = (driveForce * Math.sin(w.heading) + latForce * Math.cos(w.heading)) 
     w.Fz = driveForce * Math.cos(w.heading) - latForce * Math.sin(w.heading)
-
+    // console.log(w.Fx);
+    // console.log(w.Fz);
+    
     // FzwheelFrictionForce += resultantForce 
     // c.FzCart += driveForce * Math.cos(c.steeringAngle) - latForce * Math.sin(c.steeringAngle)
     // c.FxCart += latForce * Math.cos(c.steeringAngle) + driveForce * Math.sin(yawPlusSteering)
 }
-
+function pullTheBar(b,desiredAngle) {
+    if(b.rotation.x < (desiredAngle / 180 * PI)){
+        b.rotation.x += desiredAngle / 180 * PI / 6
+    }
+}
+function releaseTheBar(b,desiredAngle) {
+    if(b.rotation.x > 0){
+        b.rotation.x -= desiredAngle / 180 * PI / 6
+    }
+}
 Cart.prototype.calcuateDrag = function(drag){
     this.speed = calcauteResultantVector(this.vx,this.vz)
     let Fx = -drag * this.speed * this.vx
@@ -362,7 +360,7 @@ let yaw = statusFolder.add(CFG, "yaw").step(PI / 6).listen();
 isSliding.domElement.style.pointerEvents = "none"
 throttleValue.domElement.style.pointerEvents = "none"
 
-console.log(cccGroup.children[0].children[1].children[4]);
+console.log(cccGroup.children[0].children[0].children[1].children[4]);
 
 // THROTTLE USING TRACKPAD PRESSURE 
 // let pressure = 0
@@ -377,6 +375,7 @@ function checkCollision(){
 function step(dt){
     let inputs = readInput()
     checkCollision()
+    inputs.driftBar == 1 ?(CFG.TUNE.loose = 1):(CFG.TUNE.loose = 0.4)
     if(ccBody.y > 0){
         ccBody.vy += (CFG.gravity) * dt
     }else{
@@ -415,7 +414,7 @@ function step(dt){
             // point.moveTo([wheel.slipRatio])
 
             let resultantForce =  Math.min(wheel.maxTorque / wheel.radius * inputs.throttle,wheel.maxKineticFrictionForce)
-            FzwheelFrictionForce +=  traction
+            FznetForce +=  traction
             FxwheelFrictionForce +=  resultantForce * Math.sin(ccBody.yaw)
         }else{
             let r = wheel.cordsToCm.clone().applyAxisAngle(
@@ -517,10 +516,10 @@ function step(dt){
     ccBody.prevAngularV = ccBody.angularV;
     // totalTorqueY = ccBody.parts[0].cordsToCm.y * FxCart 
     
-    // ccBody.spin += totalTorqueY / ccBody.Inertia * dt;
+    ccBody.spin = totalTorqueY / ccBody.Inertia * dt;
     
-    // ccBody.yaw += ccBody.spin * dt
-    ccBody.yaw = CFG.yaw
+    ccBody.yaw += ccBody.spin * dt
+    // ccBody.yaw = CFG.yaw
     ccBody.steeringAngle += inputs.steer * 1/2 * PI * dt;
     ccBody.x += +ccBody.vx * dt; ccBody.y += +ccBody.vy * dt; ccBody.z += +ccBody.vz * dt;
 
@@ -534,8 +533,16 @@ function draw(alpha){
     ccScene.children[0].children[0].rotation.y = ccBody.prevSteeringAngle + (ccBody.steeringAngle - ccBody.prevSteeringAngle) * alpha
     // console.log(ccBody.prevYaw + (ccBody.yaw - ccBody.prevYaw));
 
-    ccScene.children[0].rotation.y = CFG.yaw 
-    // ccScene.children[0].rotation.y = (ccBody.prevYaw + (ccBody.yaw - ccBody.prevYaw) * alpha)
+    // ccScene.children[0].rotation.y = CFG.yaw 
+    ccScene.children[0].rotation.y = (ccBody.prevYaw + (ccBody.yaw - ccBody.prevYaw) * alpha)
+    // console.log(ccBody.parts[1].heading);
+    if(ccBody.bar){
+        pullTheBar(cccGroup.children[0].children[0].children[1],20,CFG.dt / 1000)
+    }else{
+        releaseTheBar(cccGroup.children[0].children[0].children[1],20,CFG.dt / 1000)
+    }
+    cccGroup.children[0].children[0].children[1].children[0].rotation.y = ccBody.parts[2].heading
+    cccGroup.children[0].children[0].children[1].children[4].rotation.y = ccBody.parts[1].heading
     cccGroup.position.x = ccBody.prevX + (ccBody.x - ccBody.prevX) * alpha;
     cccGroup.position.y = ccBody.prevY + (ccBody.y - ccBody.prevY) * alpha;
     cccGroup.position.z = ccBody.prevZ + (ccBody.z - ccBody.prevZ) * -alpha;
