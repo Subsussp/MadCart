@@ -4,3 +4,5 @@ Implementing throttle increase using MacBook trackpad pressure (increasing motor
 
 connecting the position of the camera with the cart movement (done)
 adding helpers?? not sure (done)
+
+change where the camera is looking when driving 

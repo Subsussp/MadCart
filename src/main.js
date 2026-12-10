@@ -89,7 +89,7 @@ let rayhelper = new THREE.Line(buffer,new THREE.LineBasicMaterial({color:"white"
 let rayhelper2 = new THREE.Line(buffer2,new THREE.LineBasicMaterial({color:"white"}))
 // roup.add(ray)
 
-povcamera.position.set(0,0.7,-.20)
+povcamera.position.set(0,0.7,-.50)
 povcamera.lookAt(0,0,1)
 // povcamera.lookAt(0,0.5,-.9)
 camera.position.set(0,1,-0.1)
@@ -393,7 +393,6 @@ function step(dt){
     let [Fx,Fz] = ccBody.calcuateDrag(CFG.airDrag)
     let FznetForce = Fz
     let FxnetForce = Fx
-    let netForce = 0
     let restitanceLeftover = 0
 
     ccBody.bar = inputs.driftBar ? 1 :0 
@@ -415,7 +414,7 @@ function step(dt){
 
             let resultantForce =  Math.min(wheel.maxTorque / wheel.radius * inputs.throttle,wheel.maxKineticFrictionForce)
             FznetForce +=  traction
-            FznetForce +=  resultantForce * Math.sin(ccBody.yaw)
+            FxnetForce +=  resultantForce * Math.sin(ccBody.yaw)
         }else{
             let r = wheel.cordsToCm.clone().applyAxisAngle(
                     new THREE.Vector3(0, 1, 0),
@@ -497,7 +496,6 @@ function step(dt){
     // Calculating angular Velocity for the wheels
     ccBody.parts.forEach((wheel)=>{
         if(wheel.isSliding){
-
             
         }else{
             wheel.angularV += -az / wheel.radius * dt 
@@ -518,7 +516,7 @@ function step(dt){
     
     ccBody.spin = totalTorqueY / ccBody.Inertia * dt;
     
-    ccBody.yaw += ccBody.spin * dt
+    ccBody.yaw += ccBody.spin * dt;
     // ccBody.yaw = CFG.yaw
     ccBody.steeringAngle += inputs.steer * 1/2 * PI * dt;
     ccBody.x += +ccBody.vx * dt; ccBody.y += +ccBody.vy * dt; ccBody.z += +ccBody.vz * dt;
